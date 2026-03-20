@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attack Detection Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:      #07090f;
+    --surface: #0d1117;
+    --surface2:#141b25;
+    --border:  rgba(255,255,255,0.07);
+    --text:    #cdd9f0;
+    --muted:   #4a5a78;
+    --red:     #ff3b5c;
+    --orange:  #ff8c42;
+    --yellow:  #ffd166;
+    --blue:    #00d4ff;
+    --green:   #00e89d;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* grid background */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(255,59,92,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,59,92,0.02) 1px, transparent 1px);
+    background-size: 36px 36px;
+    pointer-events: none;
+    z-index:0;
+  }
+
+  .wrapper {
+    position:relative; z-index:1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px 60px;
+  }
+
+  /* ── Header ── */
+  header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 26px 0 28px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 28px;
+  }
+
+  .logo { display:flex; align-items:center; gap:14px; }
+
+  .logo-icon {
+    width:44px; height:44px;
+    background: linear-gradient(135deg,#7b0000,#ff3b5c);
+    border-radius:12px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:20px;
+    box-shadow: 0 0 20px rgba(255,59,92,0.3);
+  }
+
+  .logo-text h1 {
+    font-family:'Space Mono',monospace;
+    font-size:16px; font-weight:700;
+    color: var(--text);
+  }
+
+  .logo-text p { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+
+  .live-badge {
+    display:flex; align-items:center; gap:8px;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:20px; padding:8px 16px;
+    font-size:11px; color:var(--muted);
+    font-family:'Space Mono',monospace;
+  }
+
+  .live-dot {
+    width:8px; height:8px;
+    background:var(--red); border-radius:50%;
+    animation: blink 1s ease-in-out infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+  /* ── Stat Cards ── */
+  .stats-grid {
+    display:grid; grid-template-columns:repeat(4,1fr);
+    gap:14px; margin-bottom:28px;
+  }
+
+  .stat-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; padding:18px 20px;
+    position:relative; overflow:hidden;
+  }
+
+  .stat-card::before {
+    content:'';
+    position:absolute; top:0; left:0; right:0; height:2px;
+  }
+
+  .stat-card.red::before   { background:var(--red); }
+  .stat-card.orange::before{ background:var(--orange); }
+  .stat-card.yellow::before{ background:var(--yellow); }
+  .stat-card.blue::before  { background:var(--blue); }
+
+  .stat-label {
+    font-size:10px; color:var(--muted);
+    text-transform:uppercase; letter-spacing:1.5px;
+    font-family:'Space Mono',monospace; margin-bottom:8px;
+  }
+
+  .stat-value {
+    font-family:'Space Mono',monospace;
+    font-size:30px; font-weight:700;
+    line-height:1;
+  }
+
+  .stat-card.red    .stat-value { color:var(--red); }
+  .stat-card.orange .stat-value { color:var(--orange); }
+  .stat-card.yellow .stat-value { color:var(--yellow); }
+  .stat-card.blue   .stat-value { color:var(--blue); }
+
+  .stat-sub { font-size:11px; color:var(--muted); margin-top:6px; font-family:'Space Mono',monospace; }
+
+  /* ── Section title ── */
+  .section-title {
+    font-size:10px; font-family:'Space Mono',monospace;
+    color:var(--muted); text-transform:uppercase;
+    letter-spacing:2px; margin-bottom:14px;
+  }
+
+  /* ── Attack type breakdown ── */
+  .breakdown-grid {
+    display:grid; grid-template-columns:repeat(2,1fr);
+    gap:14px; margin-bottom:28px;
+  }
+
+  .breakdown-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; padding:20px;
+  }
+
+  .breakdown-card h3 {
+    font-size:12px; font-family:'Space Mono',monospace;
+    color:var(--muted); text-transform:uppercase;
+    letter-spacing:1px; margin-bottom:16px;
+  }
+
+  .bar-row {
+    display:flex; align-items:center; gap:10px;
+    margin-bottom:10px; font-size:12px;
+  }
+
+  .bar-label { width:180px; color:var(--text); font-size:11px; flex-shrink:0; }
+
+  .bar-track {
+    flex:1; height:6px;
+    background:rgba(255,255,255,0.05); border-radius:3px; overflow:hidden;
+  }
+
+  .bar-fill {
+    height:100%; border-radius:3px;
+    transition: width .5s ease;
+  }
+
+  .bar-count { width:30px; text-align:right; color:var(--muted); font-family:'Space Mono',monospace; font-size:11px; }
+
+  /* ── Event feed ── */
+  .event-panel {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; overflow:hidden; margin-bottom:28px;
+  }
+
+  .event-panel-header {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:16px 20px;
+    border-bottom:1px solid var(--border);
+  }
+
+  .event-panel-header span {
+    font-size:10px; color:var(--muted);
+    font-family:'Space Mono',monospace;
+  }
+
+  #eventFeed { max-height:420px; overflow-y:auto; }
+
+  .event-row {
+    display:grid;
+    grid-template-columns: 70px 90px 1fr 120px;
+    gap:12px;
+    align-items:center;
+    padding:12px 20px;
+    border-bottom:1px solid rgba(255,255,255,0.03);
+    font-size:12px;
+    animation: fadeIn .3s ease;
+  }
+
+  .event-row:hover { background:rgba(255,255,255,0.02); }
+
+  @keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:none} }
+
+  .event-empty {
+    padding:32px 20px; text-align:center;
+    color:var(--muted); font-size:12px;
+    font-family:'Space Mono',monospace;
+  }
+
+  /* Severity badges */
+  .badge {
+    display:inline-block; padding:3px 8px;
+    border-radius:4px; font-size:10px;
+    font-family:'Space Mono',monospace; font-weight:700;
+    text-align:center;
+  }
+
+  .badge-CRITICAL { background:rgba(255,59,92,.15);  color:var(--red);    border:1px solid rgba(255,59,92,.3); }
+  .badge-HIGH     { background:rgba(255,140,66,.15); color:var(--orange); border:1px solid rgba(255,140,66,.3); }
+  .badge-MEDIUM   { background:rgba(255,209,102,.15);color:var(--yellow); border:1px solid rgba(255,209,102,.3); }
+  .badge-LOW      { background:rgba(0,212,255,.10);  color:var(--blue);   border:1px solid rgba(0,212,255,.25); }
+
+  .event-type  { color:var(--text); font-size:11px; }
+  .event-desc  { color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .event-time  { color:var(--muted); font-size:10px; font-family:'Space Mono',monospace; text-align:right; }
+  .event-device{ color:var(--blue);  font-size:10px; font-family:'Space Mono',monospace; }
+
+  /* ── Footer ── */
+  .dash-footer {
+    display:flex; justify-content:space-between;
+    padding-top:20px; border-top:1px solid var(--border);
+    font-size:10px; color:var(--muted);
+    font-family:'Space Mono',monospace;
+  }
+
+  /* ── Detectors active list ── */
+  .detectors-grid {
+    display:grid; grid-template-columns:repeat(4,1fr);
+    gap:10px; margin-bottom:28px;
+  }
+
+  .detector-pill {
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:8px; padding:10px 14px;
+    font-size:11px; font-family:'Space Mono',monospace;
+    color:var(--green); display:flex; align-items:center; gap:8px;
+  }
+
+  .detector-dot { width:6px; height:6px; background:var(--green); border-radius:50%; flex-shrink:0; }
+
+  @media(max-width:800px){
+    .stats-grid    { grid-template-columns:repeat(2,1fr); }
+    .breakdown-grid{ grid-template-columns:1fr; }
+    .detectors-grid{ grid-template-columns:repeat(2,1fr); }
+    .event-row     { grid-template-columns:70px 1fr; }
+    .event-device,.event-time { display:none; }
+  }
+
+  /* ── Nav ── */
+  .top-nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    gap: 4px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .nav-link {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 14px 20px;
+    font-size: 12px; font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    transition: color .2s, border-color .2s;
+  }
+  .nav-link:hover  { color: var(--text); }
+  .nav-link.active { color: var(--red);  border-bottom-color: var(--red); }
+
+</style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a href="/"                   class="nav-link">🫀 Patient Dashboard</a>
+  <a href="/security-dashboard" class="nav-link active">🛡️ Attack Monitor</a>
+  <a href="/security"           class="nav-link" target="_blank">📡 Security API</a>
+  <a href="/attacks"            class="nav-link" target="_blank">⚡ Attack Feed</a>
+  <a href="/alerts"             class="nav-link" target="_blank">🚨 Alerts</a>
+</nav>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🛡️</div>
+      <div class="logo-text">
+        <h1>Attack Detection</h1>
+        <p>Digital Twin Medical Security Monitor</p>
+      </div>
+    </div>
+    <div class="live-badge">
+      <span class="live-dot"></span>
+      MONITORING · Every 3s
+    </div>
+  </header>
+
+  <!-- Stats Row -->
+  <div class="stats-grid">
+    <div class="stat-card red">
+      <div class="stat-label">Total Attacks</div>
+      <div class="stat-value" id="totalAttacks">0</div>
+      <div class="stat-sub">all time</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">Critical Events</div>
+      <div class="stat-value" id="criticalCount">0</div>
+      <div class="stat-sub">severity: critical</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">Messages Checked</div>
+      <div class="stat-value" id="totalMsgs">0</div>
+      <div class="stat-sub">total received</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Attack Rate</div>
+      <div class="stat-value" id="attackRate">0%</div>
+      <div class="stat-sub">attacks / messages</div>
+    </div>
+  </div>
+
+  <!-- Active Detectors -->
+  <div class="section-title">— Active Detectors</div>
+  <div class="detectors-grid" id="detectorsList"></div>
+
+  <!-- Breakdown -->
+  <div class="breakdown-grid">
+    <div class="breakdown-card">
+      <h3>By Attack Type</h3>
+      <div id="typeBreakdown"><div style="color:var(--muted);font-size:12px">No attacks detected</div></div>
+    </div>
+    <div class="breakdown-card">
+      <h3>By Severity</h3>
+      <div id="severityBreakdown"></div>
+    </div>
+  </div>
+
+  <!-- Live Event Feed -->
+  <div class="section-title">— Live Attack Event Feed</div>
+  <div class="event-panel">
+    <div class="event-panel-header">
+      <div class="section-title" style="margin-bottom:0">Recent Events (newest first)</div>
+      <span id="feedCount">0 events</span>
+    </div>
+    <div id="eventFeed">
+      <div class="event-empty">✅ No attacks detected — system secure</div>
+    </div>
+  </div>
+
+  <div class="dash-footer">
+    <span>Digital Twin Medical · Attack Detection v1.0</span>
+    <span id="lastUpdate">Last updated: --</span>
+  </div>
+
+</div>
+
+<script>
+  const TYPE_COLORS = {
+    "Replay Attack":            "#ff3b5c",
+    "Brute Force Auth":         "#ff8c42",
+    "Man-in-the-Middle":        "#ff3b5c",
+    "Payload Tampering":        "#ff3b5c",
+    "Anomalous Vital Signs":    "#ffd166",
+    "Flood / DoS Attack":       "#ff8c42",
+    "Unauthorised Topic Access":"#ffd166",
+    "Rogue Device":             "#ff3b5c",
+    "Token Hijacking":          "#ff3b5c",
+    "Data Exfiltration":        "#ff8c42",
+  };
+
+  const SEV_COLORS = {
+    CRITICAL: "#ff3b5c",
+    HIGH:     "#ff8c42",
+    MEDIUM:   "#ffd166",
+    LOW:      "#00d4ff",
+  };
+
+  // ── Render detectors ────────────────────────────────────
+  function renderDetectors(list) {
+    const el = document.getElementById("detectorsList");
+    if (!list || !list.length) return;
+    el.innerHTML = list.map(d => `
+      <div class="detector-pill">
+        <span class="detector-dot"></span>${d}
+      </div>
+    `).join("");
+  }
+
+  // ── Render bar chart ────────────────────────────────────
+  function renderBars(containerId, data, colorMap) {
+    const el = document.getElementById(containerId);
+    const entries = Object.entries(data).sort((a,b) => b[1]-a[1]);
+    const max = entries.length ? entries[0][1] : 1;
+
+    if (!entries.length) {
+      el.innerHTML = '<div style="color:var(--muted);font-size:12px">No data yet</div>';
+      return;
+    }
+
+    el.innerHTML = entries.map(([label, count]) => {
+      const pct   = Math.max((count / max) * 100, 4);
+      const color = colorMap[label] || "#00d4ff";
+      return `
+        <div class="bar-row">
+          <div class="bar-label">${label}</div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${pct}%;background:${color}"></div>
+          </div>
+          <div class="bar-count">${count}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // ── Render event feed ───────────────────────────────────
+  function renderEvents(events) {
+    const feed = document.getElementById("eventFeed");
+    document.getElementById("feedCount").innerText = `${events.length} events`;
+
+    if (!events.length) {
+      feed.innerHTML = '<div class="event-empty">✅ No attacks detected — system secure</div>';
+      return;
+    }
+
+    feed.innerHTML = events.map(e => `
+      <div class="event-row">
+        <span class="badge badge-${e.severity}">${e.severity}</span>
+        <span class="event-type">${e.attack_type}</span>
+        <span class="event-desc" title="${e.description}">${e.description}</span>
+        <span class="event-time">${e.time_str}</span>
+      </div>
+    `).join("");
+  }
+
+  // ── Main fetch ──────────────────────────────────────────
+  async function refresh() {
+    try {
+      const [statsRes, eventsRes] = await Promise.all([
+        fetch("/attack-stats"),
+        fetch("/attacks"),
+      ]);
+
+      const stats  = await statsRes.json();
+      const evData = await eventsRes.json();
+
+      // Stat cards
+      document.getElementById("totalAttacks").innerText = stats.total_attacks   ?? 0;
+      document.getElementById("totalMsgs").innerText    = stats.total_messages  ?? 0;
+      document.getElementById("attackRate").innerText   = stats.attack_rate     ?? "0%";
+      document.getElementById("criticalCount").innerText =
+        (stats.by_severity && stats.by_severity["CRITICAL"]) || 0;
+
+      // Detectors
+      if (stats.detectors_active) renderDetectors(stats.detectors_active);
+
+      // Breakdowns
+      if (stats.by_type)     renderBars("typeBreakdown",     stats.by_type,     TYPE_COLORS);
+      if (stats.by_severity) renderBars("severityBreakdown", stats.by_severity, SEV_COLORS);
+
+      // Event feed
+      renderEvents(evData.events || []);
+
+      // Timestamp
+      document.getElementById("lastUpdate").innerText =
+        "Last updated: " + new Date().toLocaleTimeString('en-US', {hour12:false});
+
+    } catch (err) {
+      console.error("Fetch error:", err);
+    }
+  }
+
+  setInterval(refresh, 3000);
+  refresh();
+</script>
+</body>
+</html>
